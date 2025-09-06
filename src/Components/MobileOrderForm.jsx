@@ -200,6 +200,18 @@ export function MobileOrderForm() {
     setError(null)
     setSuccess(null)
   }
+  const logOut = () => {
+    setAuth(false)
+    setFormData({
+    token: '',
+    phone: '',
+    selectedAccount: null,
+    selectedOrganization: null,
+    selectedWarehouse: null,
+    selectedPriceType: null,
+    selectedProducts: []
+    })
+  }
 
   return (
     <div className="mobile-order-form">
@@ -230,6 +242,7 @@ export function MobileOrderForm() {
               />
               <div className="btn-auth">
               <Button variant="contained"  onClick={authToken}>Авторизация</Button>
+              <Button variant="contained"  onClick={logOut}>Выйти</Button>
               </div>
           </div>
 
@@ -341,7 +354,7 @@ export function MobileOrderForm() {
           <div className="action-buttons">
             <Button 
               variant="contained" 
-              className={`btn ${!isFormValid() ? 'disabled' : ''}`} 
+              className="btn" 
               onClick={handleCreateOrder}
               disabled={!isFormValid}
             >
@@ -349,7 +362,7 @@ export function MobileOrderForm() {
             </Button>
             <Button 
               variant="contained" 
-              className={`btn ${!isFormValid() ? 'disabled' : ''}`} 
+              className="btn" 
               onClick={handleCreateAndConduct}
               disabled={!isFormValid}
             >

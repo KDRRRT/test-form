@@ -501,10 +501,10 @@
 }
 .btn-auth {
   margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
 }
-/* .btn.disabled {
-  cursor: not-allowed
-} */
+
 
 @media (max-width: 1024px) {
   .form-layout {

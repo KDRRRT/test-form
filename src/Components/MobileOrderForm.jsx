@@ -78,18 +78,32 @@ export function MobileOrderForm() {
   ];
 
   const toggleDropdown = (dropdownName) => {
+    if (formData.token && auth===true) {
     setDropdowns(prev => ({ ...prev, [dropdownName]: !prev[dropdownName] }));
+    }
   };
 
   const selectItem = (type, item) => {
     setFormData(prev => ({ ...prev, [type]: item }));
-    setDropdowns(prev => ({ ...prev, [type + 's']: false }));
+    setDropdowns(false);
+    setError(null)
+    setSuccess(null)
   };
 
   const addProduct = (product) => {
+    setError(null)
+    setSuccess(null)
     setFormData(prev => {
       const existingProductIndex = prev.selectedProducts.findIndex(p => p.id === product.id);
+      
       if (existingProductIndex !== -1) {
+
+        const currentQuantity = prev.selectedProducts[existingProductIndex].orderQuantity;
+        if (currentQuantity >= product.quantity) {
+
+          return prev;
+        }
+        
         const updatedProducts = [...prev.selectedProducts];
         updatedProducts[existingProductIndex] = {
           ...updatedProducts[existingProductIndex],
@@ -100,10 +114,14 @@ export function MobileOrderForm() {
           selectedProducts: updatedProducts
         };
       } else {
-        return {
-          ...prev,
-          selectedProducts: [...prev.selectedProducts, { ...product, orderQuantity: 1 }]
-        };
+
+        if (product.quantity > 0) {
+          return {
+            ...prev,
+            selectedProducts: [...prev.selectedProducts, { ...product, orderQuantity: 1 }]
+          };
+        }
+        return prev;
       }
     });
   };
@@ -118,30 +136,70 @@ export function MobileOrderForm() {
   const updateProductQuantity = (productId, quantity) => {
     setFormData(prev => ({
       ...prev,
-      selectedProducts: prev.selectedProducts.map(p =>
-        p.id === productId ? { ...p, orderQuantity: quantity } : p
-      )
+      selectedProducts: prev.selectedProducts.map(p => {
+        if (p.id === productId) {
+
+          const originalProduct = products.find(prod => prod.id === productId);
+          const maxQuantity = originalProduct ? originalProduct.quantity : 0;
+
+          const limitedQuantity = Math.min(Math.max(quantity, 1), maxQuantity);
+          return { ...p, orderQuantity: limitedQuantity };
+        }
+        return p;
+      })
     }));
   };
-
+  const isFormValid = () => {
+    return (
+      formData.token !== "" &&
+      formData.phone !== "" &&
+      formData.selectedAccount !== null &&
+      formData.selectedOrganization !== null &&
+      formData.selectedWarehouse !== null &&
+      formData.selectedPriceType !== null &&
+      formData.selectedProducts.length > 0
+    )
+  }
   const handleCreateOrder = async () => {
-
+    if (isFormValid()) {
       const result = await createOrder(formData);
+      setError(null)
       setSuccess('Заказ успешно создан!');
       console.log('Order created:', result);
+    }
+    else {
+      setError('Необходимо заполнить все поля и выбрать не менее одного товара')
+    }
   };
 
   const handleCreateAndConduct = async () => {
-
+      if (isFormValid()){
       const result = await createAndConductOrder(formData);
+      setError(null)
       setSuccess('Заказ успешно создан и проведен!');
       console.log('Order created and conducted:', result);
+      }
+      else {
+        setError('Необходимо заполнить все поля и выбрать не менее одного товара')
+      }
     }
 
 
   const filteredProducts = products.filter(product =>
     product.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+  
+  const [auth, setAuth] = useState(false);
+  const authToken = () => {
+    if (formData.token) {
+    setAuth(true);
+    }
+  };
+  const onPhoneChange = (e) => {
+    setFormData(prev => ({ ...prev, phone: e.target.value }))
+    setError(null)
+    setSuccess(null)
+  }
 
   return (
     <div className="mobile-order-form">
@@ -164,12 +222,15 @@ export function MobileOrderForm() {
         <div className="form-sidebar">
           <div className="form-group">
             <label>Токен авторизации</label>
-            <input
-              type="text"
-              placeholder="Введите токен"
-              value={formData.token}
-              onChange={(e) => setFormData(prev => ({ ...prev, token: e.target.value }))}
-            />
+              <input
+                type="text"
+                placeholder="Введите токен"
+                value={formData.token}
+                onChange={(e) => setFormData(prev => ({ ...prev, token: e.target.value }))}
+              />
+              <div className="btn-auth">
+              <Button variant="contained"  onClick={authToken}>Авторизация</Button>
+              </div>
           </div>
 
           <div className="form-group">
@@ -179,7 +240,7 @@ export function MobileOrderForm() {
                 type="tel"
                 placeholder="+7 (___) ___-__-__"
                 value={formData.phone}
-                onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                onChange={onPhoneChange}
               />
               <Button variant="contained" className="search-btn">
                 Поиск
@@ -199,7 +260,7 @@ export function MobileOrderForm() {
                     <MenuItem
                       key={account.id}
                       className="dropdown-item"
-                      onClick={() => selectItem('selectedAccount', account)}
+                      onClick={() => selectItem('selectedAccount', account) }
                     >
                       <div className="item-name">{account.name}</div>
                       <div className="item-details">{account.number}</div>
@@ -280,15 +341,17 @@ export function MobileOrderForm() {
           <div className="action-buttons">
             <Button 
               variant="contained" 
-              className="btn" 
+              className={`btn ${!isFormValid() ? 'disabled' : ''}`} 
               onClick={handleCreateOrder}
+              disabled={!isFormValid}
             >
             Создать заказ
             </Button>
             <Button 
               variant="contained" 
-              className="btn" 
+              className={`btn ${!isFormValid() ? 'disabled' : ''}`} 
               onClick={handleCreateAndConduct}
+              disabled={!isFormValid}
             >
               Создать и провести
             </Button>
@@ -297,38 +360,66 @@ export function MobileOrderForm() {
 
 
         <div className="products-section">
-          <div className="products-header">
-            <h2>Товары</h2>
-            <div className="search-box">
-              <input
-                type="text"
-                placeholder="Поиск товаров..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="products-grid">
-            {filteredProducts.map(product => (
-              <div key={product.id} className="product-card">
-                <div className="product-info">
-                  <div className="product-name">{product.name}</div>
-                  <div className="product-price">{product.price} ₽</div>
-                  <div className="product-stock">Остаток: {product.quantity}</div>
-                </div>
-                <Button variant="contained"
-                  className="add-product-btn"
-                  onClick={() => addProduct(product)}
-                >
-                  Добавить
-                </Button>
+          {!auth ? (
+            <div className="token-placeholder">
+              <div className="placeholder-content">
+                <h2>Введите токен для доступа к товарам</h2>
+                <p>Пожалуйста, введите токен авторизации в форме слева, чтобы просмотреть доступные товары.</p>
+                <div className="placeholder-icon">🔐</div>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <>
+              <div className="products-header">
+                <h2>Товары</h2>
+                <div className="search-box">
+                  <input
+                    type="text"
+                    placeholder="Поиск товаров..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="products-grid">
+                {filteredProducts.map(product => {
+                  const selectedProduct = formData.selectedProducts.find(p => p.id === product.id);
+                  const currentQuantity = selectedProduct ? selectedProduct.orderQuantity : 0;
+                  const isMaxQuantity = currentQuantity >= product.quantity;
+                  const isOutOfStock = product.quantity === 0;
+                  
+                  return (
+                    <div key={product.id} className={`product-card ${isOutOfStock ? 'out-of-stock' : ''}`}>
+                      <div className="product-info">
+                        <div className="product-name">{product.name}</div>
+                        <div className="product-price">{product.price} ₽</div>
+                        <div className={`product-stock ${isOutOfStock ? 'no-stock' : ''}`}>
+                          {isOutOfStock ? 'Нет в наличии' : `Остаток: ${product.quantity}`}
+                        </div>
+                        {selectedProduct && (
+                          <div className="selected-quantity">
+                            Выбрано: {currentQuantity} из {product.quantity}
+                          </div>
+                        )}
+                      </div>
+                      <Button 
+                        variant="contained"
+                        className={`add-product-btn ${isMaxQuantity || isOutOfStock ? 'disabled' : ''}`}
+                        onClick={() => addProduct(product)}
+                        disabled={isMaxQuantity || isOutOfStock}
+                      >
+                        {isOutOfStock ? 'Нет в наличии' : isMaxQuantity ? 'Максимум' : 'Добавить'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
 
-          {formData.selectedProducts.length > 0 && (
+          {auth && formData.selectedProducts.length > 0 && (
             <div className="selected-products">
                 <h3>Выбранные товары ({formData.selectedProducts.length})</h3>
                 <div className="selected-products-list">
@@ -339,6 +430,7 @@ export function MobileOrderForm() {
                         <input
                           type="number"
                           min="1"
+                          max={product.quantity}
                           value={product.orderQuantity}
                           onChange={(e) => updateProductQuantity(product.id, parseInt(e.target.value))}
                           className="quantity-input"
